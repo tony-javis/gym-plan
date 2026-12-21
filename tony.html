@@ -176,6 +176,12 @@
   .wt:focus { border-color:var(--accent); background:#1b232b; }
   .wt.hint::placeholder { color:#7b8fa3; font-size:12px; }
   .wt.hint { border-style:dashed; border-color:#3a4756; }
+  /* Dấu ↑ của mức tạ đã tập ≥2 lần + số ngày đã giữ mức đó.
+     Đặt cạnh ô tạ (ô chỉ rộng 54px, không đủ chỗ cho chuỗi dài). */
+  .wtg { flex:0 0 auto; font-size:9.5px; font-weight:800; letter-spacing:.2px;
+         color:#9fe8cf; background:rgba(78,201,160,.10); border:1px solid rgba(78,201,160,.45);
+         border-radius:6px; padding:1px 4px; white-space:nowrap; line-height:1.25; }
+  .wtg.off { display:none; }
   .mark { flex:0 0 auto; font:inherit; font-size:11.5px; font-weight:800;
     font-variant-numeric:tabular-nums; letter-spacing:.2px; cursor:pointer;
     padding:8px 9px; border-radius:8px; border:1px solid transparent;
@@ -1183,7 +1189,10 @@
       /* vạch ngăn giữa ô tạ và cụm máy trên dòng 2 */
       var mlineSep = document.createElement('span');
       mlineSep.className = 'msep';
+      var wtg = document.createElement('span');
+      wtg.className = 'wtg off';
       mline.appendChild(inp);
+      mline.appendChild(wtg);
       mline.appendChild(mlineSep);
       mline.appendChild(chip);
       mline.appendChild(mname);
@@ -1233,19 +1242,12 @@
         uni.title = 'Đơn vị tạ của bài này';
         /* số mờ = mức tạ lần trước, kèm đơn vị; nhấn chốt là lấy luôn số đó */
         lastW = lastOf(slug);
-        /* TĂNG TẠ KÉP: nếu buổi trước đã chạm ĐỈNH khung ở ĐÚNG bài này thì
-           đây là lúc tăng tạ rồi quay lại ĐÁY khung — không lặp lại mức cũ.
-           Trước 20/11 người tập tập max reps ở một mức tạ nên không bao giờ
-           lên được tạ; app phải nói ra việc đó. */
-        var prevR = lastRepsOf(slug);
-        var promo = null;
-        if (prevR && REPHI !== null) {
-          /* r là chuỗi "12/12/10" — so ĐỈNH khung bằng hiệp YẾU NHẤT (số cuối),
-             vì đó mới là hiệp quyết định đã chạm ngưỡng tăng tạ chưa. */
-          var _parts = String(prevR.r).split('/').filter(function(x){ return x !== ''; });
-          var pv = _parts.length ? parseInt(_parts[_parts.length - 1].replace(/[^0-9]/g, ''), 10) : NaN;
-          if (!isNaN(pv) && pv >= REPHI) promo = prevR;
-        }
+        /* GỢI Ý TĂNG TẠ — chỉ bằng dữ kiện, không tự quyết.
+           Trước 21/12 app tự động gợi ý mức tạ kế tiếp ('↑ 60 kg') và tự điền
+           reps mới khi buổi trước chạm đỉnh khung. Sai: có bài lên tạ rất nhanh,
+           có bài cần xây nền dài. Từ 21/12 app chỉ hiện mũi tên ↑ khi mức tạ
+           hiện tại ĐÃ TẬP ≥2 LẦN, kèm số ngày đã giữ mức đó (từ buổi đầu tới
+           hôm nay) — người tập tự quyết định tăng hay chưa. */
         var hint = '';
         if (lastW && !lastW.dw) {
           var lu = lastW.u || uu;
@@ -1262,30 +1264,19 @@
               hint += ' ≈ ' + _d + ' ' + uu;
             }
           }
-        }
-        else if (lastW && lastW.dw) hint = 'mặc định';
-        /* đề xuất mức kế tiếp, in mờ ngay trong ô tạ */
-        if (promo && lastW && !lastW.dw) {
-          var _bw = parseFloat(String(lastW.w).replace(',', '.'));
-          if (_bw) {
-            /* Bước tạ: M10 (Rear Delt) chỉ có đĩa 10 lb nên nhảy phải là 10,
-               không phải 5 — gợi ý 25 lb ở máy đó là gợi ý một mức không tồn tại. */
-            /* Bước tăng tạ = 5 cho CẢ kg lẫn lb.
-               Đĩa nhỏ nhất trong phòng là 2,5 kg MỖI BÊN, nên tổng mức tạ
-               nhảy 5 kg mỗi lần — gợi ý 2,5 là gợi ý một mức không lắp được.
-               Với lb, đĩa nhỏ nhất 2,5 lb mỗi bên cũng cho bước 5.
-               Bài ghi tạ mỗi tay ("50lb/tay") tăng 1 đơn vị mỗi tay. */
-            /* Bước tăng tạ = 5 cho CẢ kg lẫn lb. Đĩa nhỏ nhất 2,5 kg MỖI BÊN
-               nên tổng nhảy 5 kg; dàn cáp lb cũng nhảy 5 lb mỗi nấc.
-               Gợi ý 2,5 hay 1 là gợi ý mức không lắp được.
-               "lb/tay" ghi tạ mỗi tay nhưng nấc máy vẫn 5 lb mỗi tay. */
-            var _step = 5;
-            if (STEP10 && STEP10[slug]) _step = STEP10[slug];
-            var _nx = Math.round((_bw + _step) * 10) / 10;
-            hint = '\u2191 ' + String(_nx).replace('.', ',') + ' ' + uu +
-                   ' (lần trước ' + lastW.w + ')';
+          var _wh = whHist(slug, lastW.w, lu);
+          if (_wh && _wh.n >= 2) {
+            wtg.textContent = '\u2191 ' + _wh.days + ' ng\u00e0y';
+            wtg.title = 'Mức ' + lastW.w + ' ' + lu + ' đã tập ' + _wh.n + ' lần, từ ' +
+                        _wh.first + ' đến ' + _wh.last + ' (' + _wh.days + ' ngày). ' +
+                        'Tự quyết định tăng tạ hay chưa.';
+            wtg.classList.remove('off');
+          } else {
+            wtg.classList.add('off');
+            wtg.textContent = '';
           }
         }
+        else if (lastW && lastW.dw) hint = 'mặc định';
         inp.placeholder = hint || uu;
         inp.classList.toggle('hint', !!hint && String(inp.value).trim() === '');
 
@@ -1295,57 +1286,12 @@
         var filled = splitReps(r.r, NSETS);
         var anyFilled = filled.some(function(x){ return x !== ''; });
 
-        /* GỢI Ý TIẾN BỘ: chỉ áp cho bài 'must' — bài 'cut'/'rehab' chạy trong
-           khung để giữ khớp, chạm đỉnh là trần, không phải mốc cần vượt.
-           Trả về { vals:[...], why:'...' } hoặc null. */
-        function suggest(slugNow, isPromo){
-          if (!lastR) return null;
-          var kindNow = ex.getAttribute('data-kind') || '';
-          if (kindNow !== 'must') return null;
-          var prev = splitReps(lastR.r, NSETS).map(function(x){
-            return x === '' ? null : parseInt(x, 10);
-          });
-          if (!prev.length || prev.some(function(v){ return v === null; })) return null;
-          var lo = REPLO, hi = REPHI;
-          if (lo === null || hi === null) return null;
-          var worst = Math.min.apply(null, prev);   /* hiệp yếu nhất quyết định */
-          var out = prev.slice();
-          if (isPromo) {
-            /* đã chạm đỉnh + còn dư → tăng tạ, reps về ĐÁY khung */
-            return { vals: out.map(function(){ return lo; }),
-                     why: 'Đã chạm đỉnh ' + hi + ' lần trước → tăng tạ, quay về đáy ' + lo, kind:'promo' };
-          }
-          if (worst < lo) {
-            /* dưới đáy khung: tạ quá nặng, đừng đẩy thêm reps */
-            return null;
-          }
-          if (worst >= hi) {
-            /* chạm đỉnh nhưng KHÔNG còn dư 2 reps: giữ tạ, giữ nguyên reps */
-            return { vals: out, why: 'Đã chạm đỉnh ' + hi + ' — giữ tạ, giữ reps cho tới khi thấy nhẹ hơn', kind:'hold' };
-          }
-          /* giữa khung: +1 rep ở MỌI hiệp đang dưới đỉnh, không vượt đỉnh */
-          var next = out.map(function(v){ return Math.min(v + 1, hi); });
-          return { vals: next,
-                   why: 'Lần trước ' + String(lastR.r).replace(/\//g, '·') +
-                        ' → thêm 1 rep mỗi hiệp (khung ' + repsTxt + ')', kind:'up' };
-        }
-
         if (!anyFilled && lastR) {
-          var sg = suggest(slug, !!promo);
-          if (sg) {
-            filled = sg.vals.map(function(v){ return String(v); });
-            anyFilled = true;
-            rins.forEach(function(el){
-              el.title = sg.why;
-              el.classList.add('sg-' + sg.kind);
-            });
-          } else {
-            filled = splitReps(String(lastR.r), NSETS);
-            anyFilled = true;
-            rins.forEach(function(el){
-              el.title = 'Reps lần trước (' + lastR.d + ') · khung ' + repsTxt;
-            });
-          }
+          filled = splitReps(String(lastR.r), NSETS);
+          anyFilled = true;
+          rins.forEach(function(el){
+            el.title = 'Reps lần trước (' + lastR.d + ') · khung ' + repsTxt;
+          });
         } else if (!anyFilled) {
           var lo2 = REPLO === null ? '' : String(REPLO);
           filled = splitReps(lo2, NSETS);
@@ -1437,6 +1383,37 @@
         return hit;
       }
 
+      /* LỊCH SỬ MỘT MỨC TẠ: mức tạ này đã tập bao nhiêu lần, từ ngày nào tới ngày nào.
+         Dùng cho mũi tên ↑ khi mức tạ đã tập ≥2 lần — chỉ là dữ kiện để người
+         tập tự quyết tăng hay chưa, không phải mệnh lệnh. */
+      function whHist(slug, wVal, uVal){
+        var log = logOf(), n = 0, first = '', last = '';
+        var wn = parseFloat(String(wVal).replace(',', '.'));
+        if (isNaN(wn)) return null;
+        for (var i = 0; i < log.length; i++){
+          var e = log[i];
+          for (var j = 0; j < e.items.length; j++){
+            var it = e.items[j];
+            if (it.slug !== slug) continue;
+            var v = parseFloat(String(it.w === undefined || it.w === null ? '' : it.w).replace(',', '.'));
+            if (isNaN(v) || Math.abs(v - wn) > 0.05) continue;
+            var iu = it.u || '';
+            if (uVal && iu && iu !== uVal) continue;
+            n++;
+            var dd = e.d || '';
+            if (dd && (!first || dd < first)) first = dd;
+            if (dd && (!last || dd > last)) last = dd;
+          }
+        }
+        if (!n) return null;
+        var days = 0;
+        if (first && last) {
+          var a = new Date(first + 'T00:00:00'), b = new Date(last + 'T00:00:00');
+          days = Math.round((b - a) / 86400000);
+        }
+        return { n: n, days: days, first: first, last: last };
+      }
+
       function buildBox(){
         var slug = cur();
         var m = exm(slug);
@@ -1526,8 +1503,6 @@
       rins.forEach(function(el, i){
         var prevLead = String(el.value);
         el.addEventListener('input', function(){
-          /* người tập gõ tay = số của họ, bỏ dấu "gợi ý" của máy */
-          el.classList.remove('sg-up', 'sg-promo', 'sg-hold');
           if (i === 0) {
             var lead = String(el.value).replace(/[^0-9]/g, '');
             for (var k = 1; k < rins.length; k++) {
@@ -1557,7 +1532,7 @@
           if (i === 0) {
             var rv = parseInt(String(el.value).replace(/[^0-9]/g, ''), 10);
             if (REPHI !== null && !isNaN(rv) && rv > REPHI) {
-              toast('Vượt khung ' + repsTxt + ' — reps cao hơn nghĩa là tạ còn nhẹ, tăng tạ rồi quay lại ' + REPLO);
+              toast('Vượt khung ' + repsTxt + ' — reps cao hơn khung, không tự gợi ý tăng tạ nữa');
             }
           }
         });
@@ -2460,6 +2435,10 @@
   <h4>Cách tăng tạ — dùng khung reps, không dùng lịch</h4>
   <p class="lead2">Mỗi bài có một khung reps (vd <b>8–12</b>). Khung đó KHÔNG phải số phải làm được — nó là
   đường đi. Đáy khung là điểm khởi hành sau mỗi lần tăng tạ; đỉnh khung là lúc được tăng.</p>
+  <p class="lead2"><b>Chỉ dấu ↑ trong ô tạ:</b> hiện khi mức tạ đó <b>đã tập được ít nhất 2 lần</b>.
+  Số bên cạnh là <b>số ngày đã giữ mức tạ đó</b> (từ buổi đầu tiên tới buổi gần nhất).
+  App <b>không</b> tự gợi ý mức kế tiếp và <b>không</b> tự điền reps mới — ông tự quyết đã đủ nền để tăng chưa.
+  Bài lên tạ nhanh (vd 3 lần/tuần) chạm 2 lần sớm; bài 1 lần/tuần thường phải 2–3 tuần mới thấy dấu.</p>
   <ol class="prog">
     <li><b>Chọn tạ sao cho hiệp CUỐI dừng khi còn 1–2 reps nữa là không lên được</b> (còn dư 2 reps). Đó là mức đúng, không phải mức tạ tối đa ghi được.</li>
     <li><b>Ở ĐÁY khung (vd 8):</b> giữ nguyên tạ, tuần sau thêm 1 rep ở hiệp cuối. Đừng tăng tạ.</li>
