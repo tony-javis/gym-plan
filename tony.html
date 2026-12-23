@@ -1235,8 +1235,8 @@
            Trước 21/12 app tự động gợi ý mức tạ kế tiếp ('↑ 60 kg') và tự điền
            reps mới khi buổi trước chạm đỉnh khung. Sai: có bài lên tạ rất nhanh,
            có bài cần xây nền dài. Từ 21/12 app chỉ hiện mũi tên ↑ khi mức tạ
-           hiện tại ĐÃ TẬP ≥2 LẦN, kèm số ngày đã giữ mức đó (từ buổi đầu tới
-           hôm nay) — người tập tự quyết định tăng hay chưa. */
+           hiện tại ĐÃ TẬP ≥2 NGÀY với ĐÚNG cặp tạ+reps đó — người tập tự
+           quyết định tăng reps hay tăng tạ. */
         var hint = '';
         if (lastW && !lastW.dw) {
           var lu = lastW.u || uu;
@@ -1253,12 +1253,13 @@
               hint += ' ≈ ' + _d + ' ' + uu;
             }
           }
-          var _wh = whHist(slug, lastW.w, lu);
+          var _lr = lastRepsOf(slug);
+          var _wh = _lr ? whHist(slug, lastW.w, lu, _lr.r) : null;
           if (_wh && _wh.n >= 2) {
-            wtg.textContent = '\u2191 ' + _wh.days + ' ng\u00e0y';
-            wtg.title = 'Mức ' + lastW.w + ' ' + lu + ' đã tập ' + _wh.n + ' lần, từ ' +
-                        _wh.first + ' tới hôm nay (' + _wh.days + ' ngày). ' +
-                        'Tự quyết định tăng tạ hay chưa.';
+            wtg.textContent = '\u2191 ' + _wh.n + ' ng\u00e0y';
+            wtg.title = 'Đã tập đúng ' + lastW.w + ' ' + lu + ' × ' + String(_lr.r).replace(/\//g, '·') +
+                        ' trong ' + _wh.n + ' ngày (từ ' + _wh.first + ' tới ' + _wh.last + '). ' +
+                        'Tự quyết định tăng reps hay tăng tạ.';
             wtg.classList.remove('off');
           } else {
             wtg.classList.add('off');
@@ -1372,13 +1373,18 @@
         return hit;
       }
 
-      /* LỊCH SỬ MỘT MỨC TẠ: mức tạ này đã tập bao nhiêu lần, từ ngày nào tới ngày nào.
-         Dùng cho mũi tên ↑ khi mức tạ đã tập ≥2 lần — chỉ là dữ kiện để người
-         tập tự quyết tăng hay chưa, không phải mệnh lệnh. */
-      function whHist(slug, wVal, uVal){
-        var log = logOf(), n = 0, first = '', last = '';
+      /* LỊCH SỬ MỘT CẶP TẠ-REPS: đã tập CÙNG mức tạ VÀ CÙNG số reps bao nhiêu ngày.
+         Không phải "bao nhiêu ngày tôi giữ mức tạ này" (cách cũ: chỉ đếm tạ, reps
+         đổi bao nhiêu cũng tính) — cái đó nói sai: tập 30 kg × 8 rồi 30 kg × 12
+         là đã lên reps, đã là tiến bộ, không phải còn đứng yên cùng một mức.
+         Nay chỉ đếm các buổi có ĐÚNG cặp tạ+reps của buổi gần nhất; ≥2 ngày thì
+         hiện ↑ kèm số ngày — dữ kiện để người tập tự quyết tăng reps hay tăng tạ. */
+      function whHist(slug, wVal, uVal, rVal){
+        var log = logOf(), n = 0, first = '', last = '', seen = {};
         var wn = parseFloat(String(wVal).replace(',', '.'));
         if (isNaN(wn)) return null;
+        var rn = String(rVal === undefined || rVal === null ? '' : rVal).replace(/\s/g, '');
+        if (!rn) return null;
         for (var i = 0; i < log.length; i++){
           var e = log[i];
           for (var j = 0; j < e.items.length; j++){
@@ -1388,19 +1394,18 @@
             if (isNaN(v) || Math.abs(v - wn) > 0.05) continue;
             var iu = it.u || '';
             if (uVal && iu && iu !== uVal) continue;
-            n++;
+            var rv = String(it.r === undefined || it.r === null ? '' : it.r).replace(/\s/g, '');
+            if (rv !== rn) continue;              /* reps khác = một bước tiến khác */
             var dd = e.d || '';
+            var key = dd || ('id:' + (e.id || i));
+            if (seen[key]) continue;               /* 1 ngày chỉ tính 1 lần */
+            seen[key] = 1; n++;
             if (dd && (!first || dd < first)) first = dd;
             if (dd && (!last || dd > last)) last = dd;
           }
         }
         if (!n) return null;
-        var days = 0;
-        if (first) {
-          var a = new Date(first + 'T00:00:00'), b = new Date();
-          days = Math.max(0, Math.round((b - a) / 86400000));
-        }
-        return { n: n, days: days, first: first, last: last };
+        return { n: n, days: n, first: first, last: last };
       }
 
       function buildBox(){
@@ -2424,10 +2429,10 @@
   <h4>Cách tăng tạ — dùng khung reps, không dùng lịch</h4>
   <p class="lead2">Mỗi bài có một khung reps (vd <b>8–12</b>). Khung đó KHÔNG phải số phải làm được — nó là
   đường đi. Đáy khung là điểm khởi hành sau mỗi lần tăng tạ; đỉnh khung là lúc được tăng.</p>
-  <p class="lead2"><b>Chỉ dấu ↑ trong ô tạ:</b> hiện khi mức tạ đó <b>đã tập được ít nhất 2 lần</b>.
-  Số bên cạnh là <b>số ngày đã giữ mức tạ đó</b> (từ buổi đầu tiên tới buổi gần nhất).
-  App <b>không</b> tự gợi ý mức kế tiếp và <b>không</b> tự điền reps mới — ông tự quyết đã đủ nền để tăng chưa.
-  Bài lên tạ nhanh (vd 3 lần/tuần) chạm 2 lần sớm; bài 1 lần/tuần thường phải 2–3 tuần mới thấy dấu.</p>
+  <p class="lead2"><b>Chỉ dấu ↑ trong ô tạ:</b> hiện khi <b>đúng cặp tạ + reps</b> đó đã tập được <b>ít nhất 2 ngày</b>.
+  Số bên cạnh là <b>số ngày</b> đã tập đúng cặp đó — ví dụ 30 kg × 12/12 đã tập 2 ngày thì hiện <b>↑ 2 ngày</b>.
+  Đổi reps (30 kg × 8 → 30 kg × 12) là đã tiến bộ rồi, không còn tính là cùng một mức nữa.
+  App <b>không</b> tự gợi ý mức kế tiếp và <b>không</b> tự điền reps mới — ông tự quyết tăng reps hay tăng tạ.</p>
   <ol class="prog">
     <li><b>Chọn tạ sao cho hiệp CUỐI dừng khi còn 1–2 reps nữa là không lên được</b> (còn dư 2 reps). Đó là mức đúng, không phải mức tạ tối đa ghi được.</li>
     <li><b>Ở ĐÁY khung (vd 8):</b> giữ nguyên tạ, tuần sau thêm 1 rep ở hiệp cuối. Đừng tăng tạ.</li>
