@@ -1982,13 +1982,13 @@
       h += '<div class="lhint">Chưa có số cân nặng. Ghi vào ô <b>Cân nặng</b> ở cuối buổi tập ' +
            '(mặc định 69 kg · 1,61 m) rồi bấm <b>Hoàn thành ngày tập</b> — đồ thị sẽ hiện ở đây.</div>';
     } else {
-      h += '<div class="chartbox">' + chartSVG(pts, { h: 150, goal: 65 }) + '</div>';
+      h += '<div class="chartbox">' + chartSVG(pts, { h: 150, goal: 68 }) + '</div>';
       var last = pts[pts.length - 1], first = pts[0];
       var dlt = Math.round((last.v - first.v) * 10) / 10;
       h += '<div class="lhint">' + dm(last.d) + ': <b>' + fmt1(last.v) + ' kg</b>' +
            (lastBh() ? ' · cao ' + String(lastBh()).replace('.', ',') + ' m' : '') +
            (pts.length > 1 ? ' · ' + (dlt > 0 ? '+' : '') + fmt1(dlt) + ' kg so với ' + dm(first.d) : '') +
-           ' · mục tiêu 65 kg</div>';
+           ' · mục tiêu 68 kg</div>';
     }
     var wpts = wcPoints();
     h += '<h4 style="margin-top:18px">Vòng bụng</h4>';
