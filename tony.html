@@ -1680,26 +1680,28 @@
     bwRow.innerHTML = '<label>Cân nặng <input class="bwin" type="text" inputmode="decimal" ' +
                      'autocomplete="off" spellcheck="false"> kg</label>' +
                      '<label>Chiều cao <input class="bhin" type="text" inputmode="decimal" ' +
-                     'autocomplete="off" spellcheck="false"> m</label>';
-    var bwIn = bwRow.querySelector('.bwin'), bhIn = bwRow.querySelector('.bhin');
+                     'autocomplete="off" spellcheck="false"> m</label>' +
+                     '<label>Vòng bụng <input class="wcin" type="text" inputmode="decimal" ' +
+                     'autocomplete="off" spellcheck="false" placeholder="cm"> cm</label>';
+    var bwIn = bwRow.querySelector('.bwin'), bhIn = bwRow.querySelector('.bhin'),
+        wcIn = bwRow.querySelector('.wcin');
     (function(){
       var st = load(sid);
       bwIn.value = (st._bw !== undefined && st._bw !== '') ? st._bw : (lastBw() || '69');
       bhIn.value = (st._bh !== undefined && st._bh !== '') ? st._bh : (lastBh() || '1.61');
+      wcIn.value = (st._wc !== undefined && st._wc !== '') ? st._wc : (lastWc() || '');
     })();
     function saveBw(){
       var st = load(sid);
-      st._bw = num(bwIn.value); st._bh = num(bhIn.value);
+      st._bw = num(bwIn.value); st._bh = num(bhIn.value); st._wc = num(wcIn.value);
       save(sid);
     }
-    bwIn.addEventListener('input', saveBw);
-    bhIn.addEventListener('input', saveBw);
-    bwIn.addEventListener('blur', function(){ bwIn.value = num(bwIn.value); saveBw(); });
-    bhIn.addEventListener('blur', function(){ bhIn.value = num(bhIn.value); saveBw(); });
-    bwIn.addEventListener('click', stop);
-    bwIn.addEventListener('mousedown', stop);
-    bhIn.addEventListener('click', stop);
-    bhIn.addEventListener('mousedown', stop);
+    [bwIn, bhIn, wcIn].forEach(function(el){
+      el.addEventListener('input', saveBw);
+      el.addEventListener('blur', function(){ el.value = num(el.value); saveBw(); });
+      el.addEventListener('click', stop);
+      el.addEventListener('mousedown', stop);
+    });
     sec.insertBefore(bwRow, sec.querySelector('.finish') || null);
 
     var fin = document.createElement('button');
@@ -1758,11 +1760,14 @@
     if (!confirm('Lưu ' + items.length + ' bài của "' + label + '" vào bảng thống kê ngày ' + dmy(d) +
                  '?\n\nCác ô tạ sẽ được xoá trắng để bắt đầu buổi mới.')) return;
 
-    /* Số cân nặng / chiều cao của ngày hôm nay — lấy từ 2 ô trong buổi */
-    var _bwEl = sec.querySelector('.bwrow .bwin'), _bhEl = sec.querySelector('.bwrow .bhin');
-    var _bwv = _bwEl ? num(_bwEl.value) : '', _bhv = _bhEl ? num(_bhEl.value) : '';
+    /* Số cân nặng / chiều cao / vòng bụng của ngày hôm nay — lấy từ 3 ô trong buổi */
+    var _bwEl = sec.querySelector('.bwrow .bwin'), _bhEl = sec.querySelector('.bwrow .bhin'),
+        _wcEl = sec.querySelector('.bwrow .wcin');
+    var _bwv = _bwEl ? num(_bwEl.value) : '', _bhv = _bhEl ? num(_bhEl.value) : '',
+        _wcv = _wcEl ? num(_wcEl.value) : '';
     if (!_bwv) _bwv = lastBw() || '69';
     if (!_bhv) _bhv = lastBh() || '1.61';
+    if (!_wcv) _wcv = lastWc() || '';
 
     var log = (get(LOGKEY) || []).map(normEntry);
     /* Cùng ngày + cùng buổi thì GỘP vào bản ghi đang có, không tạo bản mới.
@@ -1782,10 +1787,10 @@
       });
       cur.t = Date.now();
       cur.label = label;
-      cur.bw = _bwv; cur.bh = _bhv;
+      cur.bw = _bwv; cur.bh = _bhv; cur.wc = _wcv;
     } else {
       log.unshift({ id: 'e' + Date.now().toString(36), d: d, s: sid, t: Date.now(),
-                    label: label, bw: _bwv, bh: _bhv, items: items });
+                    label: label, bw: _bwv, bh: _bhv, wc: _wcv, items: items });
     }
     set(LOGKEY, log);
 
@@ -1843,6 +1848,8 @@
     var n = pts.length;
     var vs = pts.map(function(p){ return p.v; });
     var mn = Math.min.apply(null, vs), mx = Math.max.apply(null, vs);
+    var goal = (typeof opt.goal === 'number' && opt.goal > 0) ? opt.goal : null;
+    if (goal !== null) { mn = Math.min(mn, goal); mx = Math.max(mx, goal); }
     if (mx - mn < 1e-9) { mx = mx + 1; mn = mn - 1; }
     var pad = (mx - mn) * 0.10; mx += pad; mn -= pad;
     function X(i){ return n === 1 ? (L + (W - L - R) / 2) : L + (W - L - R) * i / (n - 1); }
@@ -1855,6 +1862,13 @@
     });
     s += '<text x="' + (L - 5) + '" y="' + (T + 8) + '" text-anchor="end" font-size="9" fill="#8e9caa">' + fmt1(mx) + '</text>';
     s += '<text x="' + (L - 5) + '" y="' + (H - B - 2) + '" text-anchor="end" font-size="9" fill="#8e9caa">' + fmt1(mn) + '</text>';
+    if (goal !== null) {
+      var gy = Y(goal).toFixed(1);
+      s += '<line x1="' + L + '" y1="' + gy + '" x2="' + (W - R) + '" y2="' + gy +
+           '" stroke="#ffb547" stroke-width="1" stroke-dasharray="4 3"/>';
+      s += '<text x="' + (L + 2) + '" y="' + (Y(goal) - 3).toFixed(1) +
+           '" font-size="8.5" fill="#ffb547">mục tiêu ' + fmt1(goal) + '</text>';
+    }
     if (n > 1) {
       var dp = '';
       pts.forEach(function(p, i){ dp += (i ? ' L' : 'M') + X(i).toFixed(1) + ' ' + Y(p.v).toFixed(1); });
@@ -1892,6 +1906,16 @@
     return out;
   }
   function lastBw(){ var p = bwPoints(); return p.length ? String(p[p.length - 1].v) : ''; }
+  function wcPoints(){
+    var out = [];
+    logOf().forEach(function(e){
+      var v = parseFloat(String(e.wc === undefined || e.wc === null ? '' : e.wc).replace(',', '.'));
+      if (!isNaN(v) && v > 0) out.push({ d: e.d, v: v });
+    });
+    out.sort(function(a, b){ return a.d < b.d ? -1 : (a.d > b.d ? 1 : 0); });
+    return out;
+  }
+  function lastWc(){ var p = wcPoints(); return p.length ? String(p[p.length - 1].v) : ''; }
   function lastBh(){
     var best = null;
     logOf().forEach(function(e){
@@ -1958,12 +1982,25 @@
       h += '<div class="lhint">Chưa có số cân nặng. Ghi vào ô <b>Cân nặng</b> ở cuối buổi tập ' +
            '(mặc định 69 kg · 1,61 m) rồi bấm <b>Hoàn thành ngày tập</b> — đồ thị sẽ hiện ở đây.</div>';
     } else {
-      h += '<div class="chartbox">' + chartSVG(pts, { h: 150 }) + '</div>';
+      h += '<div class="chartbox">' + chartSVG(pts, { h: 150, goal: 65 }) + '</div>';
       var last = pts[pts.length - 1], first = pts[0];
       var dlt = Math.round((last.v - first.v) * 10) / 10;
       h += '<div class="lhint">' + dm(last.d) + ': <b>' + fmt1(last.v) + ' kg</b>' +
            (lastBh() ? ' · cao ' + String(lastBh()).replace('.', ',') + ' m' : '') +
-           (pts.length > 1 ? ' · ' + (dlt > 0 ? '+' : '') + fmt1(dlt) + ' kg so với ' + dm(first.d) : '') + '</div>';
+           (pts.length > 1 ? ' · ' + (dlt > 0 ? '+' : '') + fmt1(dlt) + ' kg so với ' + dm(first.d) : '') +
+           ' · mục tiêu 65 kg</div>';
+    }
+    var wpts = wcPoints();
+    h += '<h4 style="margin-top:18px">Vòng bụng</h4>';
+    if (!wpts.length) {
+      h += '<div class="lhint">Chưa có số vòng bụng. Ghi vào ô <b>Vòng bụng</b> ở cuối buổi tập — đo buổi sáng, ngang rốn, thở ra.</div>';
+    } else {
+      h += '<div class="chartbox">' + chartSVG(wpts, { h: 150, goal: 80 }) + '</div>';
+      var wl = wpts[wpts.length - 1], wf = wpts[0];
+      var wd = Math.round((wl.v - wf.v) * 10) / 10;
+      h += '<div class="lhint">' + dm(wl.d) + ': <b>' + fmt1(wl.v) + ' cm</b>' +
+           (wpts.length > 1 ? ' · ' + (wd > 0 ? '+' : '') + fmt1(wd) + ' cm so với ' + dm(wf.d) : '') +
+           ' · mục tiêu &lt; 80 cm</div>';
     }
     h += toolbarHTML();
     host.innerHTML = h;
